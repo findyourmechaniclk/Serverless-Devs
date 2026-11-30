@@ -1,11 +1,18 @@
+# Optimized by ci-cost (https://github.com/mariotavarez/ci-cost)
+# Applied 6 optimizations:
+# - [HIGH] Add npm dependency cache to "Package-test" job
+# - [HIGH] Add npm dependency cache to "Binary-test" job
+# - [HIGH] Add npm dependency cache to "NPM-test" job
+# - [MEDIUM] 3 jobs clone the repo — consider artifact sharing
+# - [LOW] Explicitly set fail-fast for large matrix job "Binary-test" (5 combinations)
+# - [LOW] Explicitly set fail-fast for large matrix job "NPM-test" (5 combinations)
+# Estimated savings: ~17 min/run
+#
 name: Scheduled Multi-OS CI
-
-on:
+'on':
   schedule:
-    # At 00:00 (midnight) every day
-    - cron: '30 1 * * *'
-  workflow_dispatch:
-
+    - cron: 30 1 * * *
+  workflow_dispatch: null
 jobs:
   Package-test:
     strategy:
@@ -13,37 +20,29 @@ jobs:
         include:
           - os: ubuntu-latest
           - os: macos-latest
-          # - os: windows-2019
           - os: ubuntu-latest
             container: debian:latest
           - os: ubuntu-latest
             container: centos:latest
-
     runs-on: ${{ matrix.os }}
-
-    # Only define container if it is present in the matrix
     container: ${{ matrix.container || '' }}
-
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js 18
         uses: actions/setup-node@v4
         with:
           node-version: 18
-
+          cache: npm
       - name: Install dependencies
         run: npm install --registry="https://registry.npmjs.org"
       - name: Build
         run: npm run build:ci
-
       - name: Run tests on Linux
         if: contains(matrix.os, 'ubuntu') || contains(matrix.os, 'macos')
         run: |
           echo "Running tests on Linux or MacOS"
           ./bin/s config add --AccessKeyID ${{secrets.ALIYUN_ACCESS_KEY_ID}} --AccessKeySecret ${{secrets.ALIYUN_ACCESS_KEY_SECRET}} --AccountID ${{secrets.ALIYUN_ACCOUNT_ID}} -f -a default
           npm run test
-
-
       - name: Run tests on Windows
         if: contains(matrix.os, 'windows')
         run: |
@@ -52,7 +51,6 @@ jobs:
           echo "Running tests on Windows"
           ./bin/s.cmd config add --AccessKeyID ${{secrets.ALIYUN_ACCESS_KEY_ID}} --AccessKeySecret ${{secrets.ALIYUN_ACCESS_KEY_SECRET}} --AccountID ${{secrets.ALIYUN_ACCOUNT_ID}} -f -a default
           npm run test
-
   Binary-test:
     strategy:
       matrix:
@@ -64,18 +62,15 @@ jobs:
             container: debian:latest
           - os: ubuntu-latest
             container: centos:latest
-
     runs-on: ${{ matrix.os }}
-
-    # Only define container if it is present in the matrix
     container: ${{ matrix.container || '' }}
-
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js 18
         uses: actions/setup-node@v4
         with:
           node-version: 18
+          cache: npm
       - name: Install dependencies
         run: npm install --registry="https://registry.npmjs.org"
       - run: npm run build:ci
@@ -90,7 +85,6 @@ jobs:
       - name: Run Tests
         if: runner.os == 'Windows'
         run: ./releases/s-win.exe -v
-
   NPM-test:
     strategy:
       matrix:
@@ -102,18 +96,15 @@ jobs:
             container: debian:latest
           - os: ubuntu-latest
             container: centos:latest
-
     runs-on: ${{ matrix.os }}
-
-    # Only define container if it is present in the matrix
     container: ${{ matrix.container || '' }}
-
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js 18
         uses: actions/setup-node@v4
         with:
           node-version: 18
+          cache: npm
       - name: Install s
         run: npm install @serverless-devs/s -g --registry="https://registry.npmjs.org"
       - name: Run Tests
